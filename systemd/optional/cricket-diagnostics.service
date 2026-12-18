@@ -1,0 +1,44 @@
+[Unit]
+Description=Cricket RTMP session history
+After=nginx.service
+
+[Service]
+User=cricket-rtmp
+Group=cricket-rtmp
+WorkingDirectory=/opt/cricket-rtmp-node
+StateDirectory=cricket-diagnostics
+RuntimeDirectory=cricket-diagnostics
+StateDirectoryMode=0700
+RuntimeDirectoryMode=0700
+EnvironmentFile=-/opt/cricket-rtmp-node/config/node.env
+ExecStart=/opt/cricket-rtmp-node/.venv/bin/python -B -m app.collector
+Restart=on-failure
+RestartSec=5
+UMask=0077
+IPAddressDeny=any
+IPAddressAllow=localhost
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+CapabilityBoundingSet=
+NoNewPrivileges=true
+PrivateDevices=true
+PrivateTmp=true
+PrivateMounts=true
+ProtectHostname=true
+ProtectProc=invisible
+ProtectClock=true
+ProtectControlGroups=true
+ProtectHome=true
+ProtectKernelLogs=true
+ProtectKernelModules=true
+ProtectKernelTunables=true
+ProtectSystem=strict
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+SystemCallArchitectures=native
+MemoryDenyWriteExecute=true
+RemoveIPC=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target

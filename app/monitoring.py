@@ -240,6 +240,13 @@ def merge_rtmp_snapshot(snapshot, hls, application_cache=None):
             cache.pop(f"place{place_id}", None)
 
     merged_applications = copy.deepcopy(cache)
+    for name, item in merged_applications.items():
+        item["cached"] = not applications.get(name, {}).get("stream_metrics")
+        if item["cached"]:
+            for metric in item["stream_metrics"]:
+                for key in ("input_bitrate_bps", "audio_bitrate_bps", "video_bitrate_bps",
+                            "uptime_seconds", "bytes_received", "publisher_dropped"):
+                    metric[key] = None
     return {
         "reachable": snapshot.get("reachable", False),
         "active_streams": sum(

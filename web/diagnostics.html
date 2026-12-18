@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cricket RTMP Node — Diagnostics</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=1">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="diagnostics.css">
+</head>
+<body>
+    <header class="topbar">
+        <div class="brand">
+            <span class="brand-mark" aria-hidden="true">🏏</span>
+            <div class="brand-copy">
+                <div class="brand-title">Cricket RTMP Node</div>
+                <div class="brand-subtitle">Receiving and distribution server</div>
+            </div>
+        </div>
+        <nav class="nav-menu" aria-label="Main navigation">
+            <a href="/">Monitoring</a>
+            <a href="/diagnostics.html" class="active">Diagnostics</a>
+            <a href="/config/">Configuration</a>
+            <a href="/admin/">Restreams</a>
+        </nav>
+    </header>
+
+    <main>
+        <div class="row"><h1>Diagnostics</h1><span id="health" role="status">Connecting…</span></div>
+        <div class="row controls">
+            <label>Channel <select id="place"><option value="0">All channels</option></select></label>
+            <label>Period <select id="hours"><option value="1">1 hour</option>
+                <option value="24" selected>24 hours</option><option value="168">7 days</option></select></label>
+            <label>Time <select id="zone"><option>UTC</option><option>MSK</option><option>Local</option></select></label>
+            <button type="button" disabled id="export">Export sessions · CSV</button>
+        </div>
+        <div class="stats">
+            <div>Sessions<strong id="total">—</strong></div>
+            <div>Returns within 60 s<strong id="returns">—</strong></div>
+            <div>Mean gap<strong id="gap">—</strong></div>
+        </div>
+        <section>
+            <h2>Session history</h2>
+            <p>Up to 500 latest sessions. Times are estimates from one-second samples. A return can also follow a manual restart.</p>
+            <div class="scroll"><table>
+                <thead><tr><th>Channel</th><th>Start</th><th>End / status</th><th>Duration</th>
+                <th>Prior gap</th><th>Received</th><th>Last rate</th></tr></thead>
+                <tbody id="sessions"></tbody>
+            </table></div>
+        </section>
+        <section>
+            <h2>TCP connections · all channels</h2>
+            <p>Current receiver sockets. Out-of-order packets do not measure packet loss.</p>
+            <div class="scroll"><table>
+                <thead><tr><th>Peer port</th><th>RTT</th><th>Received</th><th>Data segments</th><th>Out of order</th></tr></thead>
+                <tbody id="sockets"></tbody>
+            </table></div>
+        </section>
+        <section>
+            <h2>TCP events · all channels</h2>
+            <p>Last 100 flags at the receiver. Peer ports can change after reconnecting. TCP capture is optional.</p>
+            <div class="scroll"><table>
+                <thead><tr><th>Time</th><th>Peer port</th><th>Direction</th><th>Flag</th></tr></thead>
+                <tbody id="flags"></tbody>
+            </table></div>
+        </section>
+    </main>
+    <script src="diagnostics.js"></script>
+</body>
+</html>

@@ -6,15 +6,18 @@ import re
 import time
 import psutil
 import secrets
+import sqlite3
 from functools import wraps
 
 try:
     from .settings import SETTINGS
+    from . import diagnostics
     from .monitoring import health_snapshot, metrics_snapshot
     from .config_store import ConfigStore, ConfigValidationError
     from .supervisor_client import SupervisorClient, SupervisorUnavailable
 except ImportError:
     from settings import SETTINGS
+    import diagnostics
     from monitoring import health_snapshot, metrics_snapshot
     from config_store import ConfigStore, ConfigValidationError
     from supervisor_client import SupervisorClient, SupervisorUnavailable
@@ -33,6 +36,19 @@ RTMP_URL_PATTERN = re.compile(
     r"rtmps?://\S+",
     re.IGNORECASE,
 )
+
+
+@app.get('/api/node/diagnostics')
+def api_diagnostics():
+    try:
+        data = diagnostics.report(diagnostics.DATABASE, time.time(),
+                                  int(request.args.get('hours', '24')),
+                                  int(request.args.get('place', '0')))
+    except ValueError:
+        return jsonify(error='invalid filter'), 400
+    except (OSError, sqlite3.Error):
+        return jsonify(error='collector unavailable'), 503
+    return jsonify(data), 200, {'Cache-Control': 'no-store'}
 
 
 @app.route('/api/node/health')

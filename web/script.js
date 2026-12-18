@@ -51,6 +51,10 @@ function mergeSourceMetrics(metrics) {
         const match = /^place([1-9]|1[0-6])$/.exec(applicationName);
         if (!match) return;
 
+        if (application.cached) {
+            sourceMetricsCache.delete(match[1]);
+            return;
+        }
         const candidates = application?.stream_metrics || [];
         const source = candidates.find(item => item.publishers > 0)
             || candidates.find(item => (

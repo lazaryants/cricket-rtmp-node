@@ -1,0 +1,41 @@
+[Unit]
+Description=Cricket RTMP TCP flags on ens3
+After=cricket-diagnostics.service
+Wants=cricket-diagnostics.service
+PartOf=cricket-diagnostics.service
+
+[Service]
+User=cricket-rtmp
+Group=cricket-rtmp
+ExecStartPre=/bin/sh -ec 'until test -p /run/cricket-diagnostics/flags; do sleep 1; done'
+ExecStart=/bin/sh -ec 'exec /usr/bin/tcpdump -tt -l -nn -p -i ens3 -s 96 "ip and tcp port 1935 and (tcp[tcpflags] & (tcp-syn|tcp-fin|tcp-rst) != 0)" > /run/cricket-diagnostics/flags'
+Restart=always
+RestartSec=5
+UMask=0077
+CapabilityBoundingSet=CAP_NET_RAW
+AmbientCapabilities=CAP_NET_RAW
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_PACKET AF_NETLINK
+NoNewPrivileges=true
+PrivateDevices=true
+PrivateTmp=true
+PrivateMounts=true
+ProtectHostname=true
+ProtectProc=invisible
+ProtectClock=true
+ProtectControlGroups=true
+ProtectHome=true
+ProtectKernelLogs=true
+ProtectKernelModules=true
+ProtectKernelTunables=true
+ProtectSystem=strict
+ReadWritePaths=/run/cricket-diagnostics
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+SystemCallArchitectures=native
+MemoryDenyWriteExecute=true
+RemoveIPC=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target
