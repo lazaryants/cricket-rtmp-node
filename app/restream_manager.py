@@ -48,6 +48,11 @@ def api_diagnostics():
         return jsonify(error='invalid filter'), 400
     except (OSError, sqlite3.Error):
         return jsonify(error='collector unavailable'), 503
+    try:
+        fields = CONFIG_STORE.load().get('fields', {})
+        data['names'] = {key: value.get('name', '') for key, value in fields.items()}
+    except (OSError, ValueError, ConfigValidationError):
+        data['names'] = {}
     return jsonify(data), 200, {'Cache-Control': 'no-store'}
 
 

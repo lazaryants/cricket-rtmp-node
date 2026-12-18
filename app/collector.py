@@ -3,7 +3,6 @@ import os
 import re
 import sqlite3
 import subprocess
-import json
 import time
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -11,11 +10,12 @@ from pathlib import Path
 
 from .diagnostics import DATABASE, RETENTION, observe, initialize, parse_flag
 from .settings import SETTINGS
+from . import telemetry
 
 FIFO = Path('/run/cricket-diagnostics/flags')
 
 
-def publishers(xml):
+def publishers(xml, peers=None):
     root = ET.fromstring(xml)
     if root.tag != 'rtmp':
         raise ValueError('unexpected stat response')
@@ -34,6 +34,8 @@ def publishers(xml):
                       int(stream.findtext('bytes_in', '0')), int(stream.findtext('bw_in', '0')))
             if place not in streams or values[0] > streams[place][0]:
                 streams[place] = values
+                if peers is not None and client is not None:
+                    peers[place] = telemetry.endpoint(client.findtext('address', ''))
     return streams
 
 
@@ -51,17 +53,18 @@ def recent_segments(root, now):
 
 
 def parse_sockets(output):
-    """ss -Htin state established. Do not retain IP addresses."""
+    """ss -Htin state established. Private receiver endpoint statistics."""
     result = []
     port = None
     for line in output.splitlines():
-        if not line.startswith((' ', '\t')):
-            m = re.search(r':1935\s+\S+:(\d+)(?:\s|$)', line)
-            port = int(m[1]) if m else None
+        if ':1935 ' in line:
+            m = re.search(r':1935\s+(\S+):(\d+)(?:\s|$)', line)
+            port = int(m[2]) if m else None
+            ip = telemetry.endpoint(m[1].strip('[]'))[0] if m else None
             if not m or not line[m.end():].strip():
                 continue
         if port is not None:
-            row = {'port': port}
+            row = {'port': port, 'ip': ip}
             for key in ('rtt', 'rcv_ooopack', 'data_segs_in', 'bytes_received'):
                 m = re.search(r'\b' + key + r':(\d+(?:\.\d+)?)', line)
                 row[key] = (float(m[1]) if key == 'rtt' else int(m[1])) if m else None
@@ -91,9 +94,10 @@ def collect():
     cleanup = sample = 0
     while True:
         tick = time.monotonic()
+        peers = {}
         try:
             with urllib.request.urlopen(SETTINGS.rtmp_stat_url, timeout=2) as response:
-                streams = publishers(response.read(4 * 1024 * 1024))
+                streams = publishers(response.read(4 * 1024 * 1024), peers)
         except (OSError, ValueError, ET.ParseError):
             streams = None
         now = time.time()
@@ -109,13 +113,16 @@ def collect():
         except BlockingIOError:
             pass
         observe(db, now, streams, dict(recent_segments(SETTINGS.hls_root, now)), flags)
-        if tick >= sample:
+        if tick >= sample and streams is not None:
             current = sockets()
             with db:
-                db.execute("REPLACE INTO tcp_snapshot VALUES(1,?,?)", (now, json.dumps(current)))
+                telemetry.sample(db, now, peers, current)
             sample = tick + 5
+        with db:
+            telemetry.link_closures(db, now)
         if tick >= cleanup:
             with db:
+                db.execute("DELETE FROM points WHERE at < ?", (now - 7 * 86400,))
                 db.execute("DELETE FROM sessions WHERE ended < ?", (now - RETENTION,))
                 db.execute("DELETE FROM flags WHERE at < ?", (now - RETENTION,))
                 db.execute("DELETE FROM flags WHERE rowid <= (SELECT rowid FROM flags ORDER BY rowid DESC LIMIT 1 OFFSET 100000)")

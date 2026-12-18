@@ -1,9 +1,15 @@
 """One writer, short read-only HTTP queries. All timestamps are Unix UTC."""
-import re
 import sqlite3
 import json
 from contextlib import closing
 from pathlib import Path
+
+if __package__:
+    from . import telemetry
+else:
+    import telemetry
+
+parse_flag = telemetry.parse_flag
 
 DATABASE = Path("/var/lib/cricket-diagnostics/history.sqlite3")
 
@@ -29,25 +35,13 @@ def initialize(db):
             at REAL, port INTEGER, direction TEXT, flag TEXT);
         CREATE INDEX IF NOT EXISTS flag_time ON flags(at);
     """)
-
-
-def parse_flag(line):
-    """Only keep transport metadata. Input is tcpdump -tt -nn on one interface."""
-    m = re.match(r'^(\d+\.\d+) IP (?:\d+\.){4}(\d+) > (?:\d+\.){4}(\d+): Flags \[([SFR])', line)
-    if not m:
-        return None
-    stamp, src, dst, flag = m.groups()
-    if (src == '1935') == (dst == '1935'):
-        return None
-    incoming = dst == '1935'
-    return (float(stamp), int(src if incoming else dst), 'in' if incoming else 'out',
-            {'S': 'SYN' if incoming else 'SYN-ACK', 'F': 'FIN', 'R': 'RST'}[flag])
+    telemetry.migrate(db)
 
 
 def observe(db, now, streams, fresh, flags=()):
     """None means unavailable XML. An empty dict is a successful empty sample."""
     with db:
-        db.executemany("INSERT INTO flags VALUES (?,?,?,?)", flags)
+        telemetry.append_events(db, flags)
         db.execute("REPLACE INTO heartbeat VALUES(1,?,?)", (now, streams is not None))
         if streams is None:
             return
@@ -76,7 +70,7 @@ def observe(db, now, streams, fresh, flags=()):
                 continue
             else:
                 reason = 'unknown' if now - seen > 6 or source == 'hls' else 'absent'
-                end = seen if reason == 'unknown' else min(now, seen + 1)
+                end = seen if reason == 'unknown' else (seen + 1 if source == 'pending' else now)
             db.execute("""UPDATE sessions SET ended=?,reason=? WHERE place=? AND ended IS NULL""",
                        (end, reason, place))
             if current:
@@ -107,13 +101,15 @@ def report(path, now, hours, place):
         since = now - hours * 3600
         args = (since, place, place)
         where = " WHERE (ended IS NULL OR ended>=?) AND (?=0 OR place=?)"
-        rows = db.execute("SELECT * FROM sessions" + where + " ORDER BY id DESC LIMIT 500", args)
+        rows = db.execute("""SELECT sessions.*, ip,port,rtt_min,rtt_max,rtt_sum/nullif(n,0) AS rtt_avg,
+            data_segs_in,rcv_ooopack,rate_sum/nullif(rate_count,0) AS rate_avg,rate_max,
+            closed_at,close_flag,close_direction FROM sessions LEFT JOIN network ON session_id=id""" + where + " ORDER BY id DESC LIMIT 500", args)
         summary = db.execute("""SELECT count(*) AS total,
             count(CASE WHEN started>=? AND gap IS NOT NULL THEN 1 END) AS returns,
             avg(CASE WHEN started>=? THEN gap END) AS mean_gap FROM sessions""" + where,
             (since, since, *args)).fetchone()
-        flags = db.execute("SELECT * FROM flags WHERE at>=? ORDER BY at DESC LIMIT 100", (since,))
+        flags = db.execute("SELECT * FROM tcp_events WHERE at>=? ORDER BY at DESC LIMIT 100", (since,))
         tcp = db.execute("SELECT at,rows_json FROM tcp_snapshot").fetchone()
         sockets = json.loads(tcp['rows_json']) if tcp and 0 <= now-tcp['at'] < 15 else None
-        return dict(sockets=sockets, updated=beat['at'], online=0 <= now-beat['at'] < 8 and bool(beat['xml_ok']),
+        return dict(chart=telemetry.chart(db, now, hours, place), sockets=sockets, updated=beat['at'], online=0 <= now-beat['at'] < 8 and bool(beat['xml_ok']),
                     summary=dict(summary), sessions=[dict(r) for r in rows], flags=[dict(r) for r in flags])

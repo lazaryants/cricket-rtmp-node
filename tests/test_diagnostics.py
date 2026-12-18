@@ -70,8 +70,8 @@ class DiagnosticTests(unittest.TestCase):
         node = '10.0.0.2.1935'
         incoming = d.parse_flag(f'90.123 IP {peer} > {node}: Flags [F.], seq 20')
         outgoing = d.parse_flag(f'91.456 IP {node} > {peer}: Flags [R], seq 21')
-        self.assertEqual(incoming, (90.123, 46264, 'in', 'FIN'))
-        self.assertEqual(outgoing, (91.456, 46264, 'out', 'RST'))
+        self.assertEqual(incoming, (90.123, 46264, 'in', 'FIN', '10.0.0.1'))
+        self.assertEqual(outgoing, (91.456, 46264, 'out', 'RST', '10.0.0.1'))
         self.assertIsNone(d.parse_flag('unexpected log'))
         d.observe(self.db, 92, {}, {}, [incoming, outgoing])
         result = d.report(self.path, 92, 1, 5)
@@ -96,8 +96,8 @@ class DiagnosticTests(unittest.TestCase):
         self.assertTrue(app1['cached'])
         self.assertIsNone(app1['stream_metrics'][0]['input_bitrate_bps'])
 
-    def test_ss_does_not_export_addresses(self):
+    def test_ss_extracts_only_peer_address(self):
         connections = parse_sockets("0 0 10.1.1.1:1935 10.1.1.2:46264  \n"
                                     "  cubic rtt:35.93/5 bytes_received:2048 data_segs_in:144134 rcv_ooopack:19816")
-        self.assertEqual(connections, [dict(port=46264, rtt=35.93, bytes_received=2048,
+        self.assertEqual(connections, [dict(ip='10.1.1.2',port=46264, rtt=35.93, bytes_received=2048,
                                             data_segs_in=144134, rcv_ooopack=19816)])

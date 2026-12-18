@@ -15,7 +15,7 @@ curl -fsS --max-time 5 http://127.0.0.1:5000/api/node/health |
     .venv/bin/python -c 'import json,sys
 report=json.load(sys.stdin)
 print(report)
-sys.exit(0 if report["status"]=="ok" and report["version"]=="0.6.0" else 1)'
+sys.exit(0 if report["status"]=="ok" and report["version"]=="0.6.1" else 1)'
 
 units=(cricket-diagnostics.service cricket-tcp-flags.service)
 systemd-analyze verify systemd/optional/cricket-{diagnostics,tcp-flags}.service

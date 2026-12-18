@@ -6,7 +6,7 @@
     <title>Cricket RTMP Node — Diagnostics</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=1">
     <link rel="stylesheet" href="style.css">
-    <link rel="stylesheet" href="diagnostics.css">
+    <link rel="stylesheet" href="diagnostics.css?v=601">
 </head>
 <body>
     <header class="topbar">
@@ -29,8 +29,8 @@
         <div class="row"><h1>Diagnostics</h1><span id="health" role="status">Connecting…</span></div>
         <div class="row controls">
             <label>Channel <select id="place"><option value="0">All channels</option></select></label>
-            <label>Period <select id="hours"><option value="1">1 hour</option>
-                <option value="24" selected>24 hours</option><option value="168">7 days</option></select></label>
+            <label>Period <select id="hours"><option value="1" selected>1 hour</option>
+                <option value="24">24 hours</option><option value="168">7 days</option></select></label>
             <label>Time <select id="zone"><option>UTC</option><option>MSK</option><option>Local</option></select></label>
             <button type="button" disabled id="export">Export sessions · CSV</button>
         </div>
@@ -40,11 +40,22 @@
             <div>Mean gap<strong id="gap">—</strong></div>
         </div>
         <section>
+            <div class="row"><h2 id="chart-name">Signal history</h2><span id="cursor"></span></div>
+            <p id="chart-note"></p>
+            <div id="plots">
+                <div class="plot"><span>Bitrate · Mbps</span><b></b><canvas aria-label="Average bitrate"></canvas></div>
+                <div class="plot"><span>RTT · ms</span><b></b><canvas aria-label="Average round trip time"></canvas></div>
+                <div class="plot"><span>Out of order · Δ</span><b></b><canvas aria-label="Out of order increase per interval"></canvas></div>
+                <div class="axis"></div>
+            </div>
+        </section>
+        <section>
             <h2>Session history</h2>
-            <p>Up to 500 latest sessions. Times are estimates from one-second samples. A return can also follow a manual restart.</p>
+            <p>Latest 500 sessions. Times are estimated. Returns include manual restarts. TCP values are sampled every 5 s. A dash means no reliable match.</p>
             <div class="scroll"><table>
                 <thead><tr><th>Channel</th><th>Start</th><th>End / status</th><th>Duration</th>
-                <th>Prior gap</th><th>Received</th><th>Last rate</th></tr></thead>
+                <th>Prior gap</th><th>Received</th><th>Last Mbps</th><th>Peer</th><th>First close</th>
+                <th>RTT min / avg / max · ms</th><th>Avg / peak · Mbps</th><th>Data segments</th><th>Out of order</th></tr></thead>
                 <tbody id="sessions"></tbody>
             </table></div>
         </section>
@@ -52,19 +63,19 @@
             <h2>TCP connections · all channels</h2>
             <p>Current receiver sockets. Out-of-order packets do not measure packet loss.</p>
             <div class="scroll"><table>
-                <thead><tr><th>Peer port</th><th>RTT</th><th>Received</th><th>Data segments</th><th>Out of order</th></tr></thead>
+                <thead><tr><th>Channel</th><th>Peer IP</th><th>Port</th><th>Rate</th><th>RTT</th><th>Received</th><th>Data segments</th><th>Out of order</th></tr></thead>
                 <tbody id="sockets"></tbody>
             </table></div>
         </section>
         <section>
-            <h2>TCP events · all channels</h2>
-            <p>Last 100 flags at the receiver. Peer ports can change after reconnecting. TCP capture is optional.</p>
+            <div class="row"><h2>TCP events · all channels</h2><button id="tcp-export" disabled>Export TCP · CSV</button></div>
+            <p>Last 100 flags at the receiver and in the CSV. Peer ports can change after reconnecting. TCP capture is optional.</p>
             <div class="scroll"><table>
-                <thead><tr><th>Time</th><th>Peer port</th><th>Direction</th><th>Flag</th></tr></thead>
+                <thead><tr><th>Time</th><th>Peer IP</th><th>Port</th><th>Direction</th><th>Flag</th></tr></thead>
                 <tbody id="flags"></tbody>
             </table></div>
         </section>
     </main>
-    <script src="diagnostics.js"></script>
+    <script src="diagnostics.js?v=601"></script>
 </body>
 </html>

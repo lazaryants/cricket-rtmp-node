@@ -26,3 +26,23 @@ tbody tr:hover { background: var(--surface-raised); }
     button { margin: 0; }
     main { margin-top: 18px; }
 }
+#cursor { color: var(--text-muted); font: 13px monospace; }
+.plot { display: grid; grid-template-columns: 152px 1fr; align-items: end; gap: 5px;
+  padding: 8px 0; border-top: 1px solid var(--border); color: var(--primary); }
+.plot:nth-child(2) { color: #57d9bc; }
+.plot:nth-child(3) { color: #ffc078; }
+.plot span { font-size: 13px; font-weight: 600; }
+.plot b { grid-row: 2; align-self: start; font-size: 19px; font-variant-numeric: tabular-nums; }
+.plot canvas { grid-area: 1 / 2 / 3 / 3; width: 100%; min-width: 0; height: 79px; cursor: crosshair; }
+.axis { display:flex; margin-left:157px; justify-content:space-between; color:var(--text-muted); font-size:12px; }
+.in { color: #78ccff; }
+.out { color: #57d9bc; }
+.reset { color: #ff8484; font-weight:700; }
+.fin { background: #64b5f60c; font-weight:600; }
+.scroll th:first-child, .scroll td:first-child { position:sticky; left:0; background:#0f223c; }
+@media(max-width:720px) {
+    .plot { grid-template-columns:94px 1fr; }
+    .plot b { font-size:15px; }
+    .axis { margin-left:99px; font-size:10px; }
+    .axis span:nth-child(even) { display:none; }
+}
